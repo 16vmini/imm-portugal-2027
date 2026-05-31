@@ -691,9 +691,37 @@ trip.days.forEach(day => {
   dayElems[day.id] = el;
 });
 
-// Route line (out and back)
-L.polyline(routeCoords, { color: '#0F5132', weight: 4, opacity: 0.85, dashArray: '8, 6', lineCap: 'round' }).addTo(map);
-map.fitBounds(L.latLngBounds(routeCoords).pad(0.12));
+// ----- Route lines: ferry legs curve through the sea, driving legs over land -----
+// The crossing sails WEST around Brittany and SOUTH across the Bay of Biscay,
+// not in a straight line through France (which the map was amusingly drawing before).
+const seaRoute = [
+  [50.8095, -1.0918], // Portsmouth
+  [50.05, -2.40],     // down the English Channel
+  [49.10, -5.70],     // west past Ushant / tip of Brittany, out into the Atlantic
+  [46.40, -4.90],     // mid Bay of Biscay
+  [44.05, -3.05],     // approaching the Spanish coast
+  [43.2630, -2.9350]  // Bilbao
+];
+const driveDown = [
+  [43.2630, -2.9350], // Bilbao
+  [40.9701, -5.6635], // Salamanca
+  [40.4536, -8.7981]  // Praia de Mira
+];
+const driveBack = [
+  [40.4536, -8.7981], // Praia de Mira
+  [41.1496, -8.6109], // Porto
+  [43.2630, -2.9350]  // Bilbao
+];
+
+const ferryStyle = { color: '#1F6FB2', weight: 3.5, opacity: 0.9, dashArray: '2, 9', lineCap: 'round' };
+const driveStyle = { color: '#0F5132', weight: 4,   opacity: 0.85, dashArray: '8, 6', lineCap: 'round' };
+
+L.polyline(seaRoute,  ferryStyle).addTo(map); // outbound crossing
+L.polyline(driveDown, driveStyle).addTo(map);
+L.polyline(driveBack, driveStyle).addTo(map);
+L.polyline(seaRoute,  ferryStyle).addTo(map); // return crossing follows the same sea lane
+
+map.fitBounds(L.latLngBounds(routeCoords.concat(seaRoute)).pad(0.1));
 </script>
 
 </body>
