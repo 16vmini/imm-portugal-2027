@@ -1,0 +1,700 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>IMM Portugal 2027 — A Mini Adventure</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,500;9..144,600;9..144,700&family=Inter:wght@400;500;600&family=Special+Elite&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css"
+      integrity="sha256-p4NxAoJBhIIN+hmNHrzRCf9tD/miZyoHS5obTRR9BMY=" crossorigin="" />
+<style>
+  :root {
+    --cream: #F5F1E8;
+    --cream-2: #ECE3D2;
+    --sand: #E0D2B4;
+    --green: #0F5132;
+    --green-dark: #0A3D26;
+    --red: #C8102E;
+    --red-dark: #9E0C24;
+    --blue: #1F6FB2;
+    --teal: #2F6E78;
+    --ink: #1E2A22;
+    --gold: #D9A441;
+    --shadow: 0 10px 30px rgba(15, 81, 50, 0.15);
+  }
+  * { box-sizing: border-box; }
+  html, body { margin: 0; padding: 0; }
+  body {
+    font-family: 'Inter', -apple-system, BlinkMacSystemFont, sans-serif;
+    color: var(--ink);
+    background: var(--cream);
+    line-height: 1.55;
+    -webkit-font-smoothing: antialiased;
+  }
+
+  header.hero {
+    background: linear-gradient(135deg, var(--green) 0%, var(--green-dark) 100%);
+    color: var(--cream);
+    padding: 34px 24px 28px;
+    text-align: center;
+    border-bottom: 6px solid var(--gold);
+    position: relative;
+    overflow: hidden;
+  }
+  /* racing stripe accent */
+  header.hero::before {
+    content: '';
+    position: absolute; top: 0; bottom: 0; left: 50%; transform: translateX(-50%);
+    width: 84px;
+    background:
+      linear-gradient(90deg,
+        transparent 0 8px,
+        rgba(255,255,255,0.16) 8px 30px,
+        var(--red) 30px 54px,
+        rgba(255,255,255,0.16) 54px 76px,
+        transparent 76px 84px);
+    opacity: 0.5;
+    pointer-events: none;
+  }
+  header.hero h1 {
+    font-family: 'Fraunces', Georgia, serif;
+    font-size: clamp(28px, 4.4vw, 46px);
+    margin: 0 0 8px; letter-spacing: 0.3px; position: relative;
+  }
+  header.hero .subtitle {
+    font-family: 'Special Elite', monospace;
+    font-size: clamp(13px, 1.6vw, 16px);
+    opacity: 0.95; letter-spacing: 1px; position: relative;
+  }
+  header.hero .meta {
+    margin-top: 14px; display: flex; gap: 12px; flex-wrap: wrap; justify-content: center;
+    font-size: 14px; position: relative;
+  }
+  header.hero .meta span { background: rgba(255,255,255,0.12); padding: 5px 12px; border-radius: 20px; }
+  header.hero .meta strong { color: var(--gold); }
+
+  .container { max-width: 1200px; margin: 0 auto; padding: 24px; }
+
+  .panels { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; margin-bottom: 24px; }
+  @media (max-width: 760px) { .panels { grid-template-columns: 1fr; } }
+  .panel {
+    background: white; border: 1px solid var(--sand);
+    border-radius: 12px; padding: 16px 18px; box-shadow: var(--shadow);
+  }
+  .panel h3 {
+    margin: 0 0 10px; font-family: 'Fraunces', serif;
+    font-size: 18px; color: var(--green-dark);
+    display: flex; align-items: center; gap: 8px;
+  }
+  .panel ul { margin: 0; padding-left: 18px; font-size: 14px; }
+  .panel li { margin-bottom: 6px; }
+  .panel li strong { color: var(--green); }
+
+  #map {
+    height: 500px;
+    border-radius: 14px; box-shadow: var(--shadow);
+    border: 1px solid var(--sand);
+    margin-bottom: 28px;
+  }
+  @media (max-width: 760px) { #map { height: 380px; } }
+  .leaflet-container { background: #cfe2ec; }
+
+  .pin {
+    background: var(--green);
+    color: white;
+    border: 3px solid var(--cream);
+    border-radius: 50%;
+    width: 36px; height: 36px;
+    display: flex; align-items: center; justify-content: center;
+    font-family: 'Special Elite', monospace;
+    font-weight: bold; font-size: 15px;
+    box-shadow: 0 2px 6px rgba(0,0,0,0.4);
+    cursor: pointer;
+    transition: transform 0.15s ease;
+  }
+  .pin.active { background: var(--gold); color: var(--ink); transform: scale(1.25); border-color: var(--green-dark); }
+  .pin.ferry { background: var(--blue); }
+  .pin.event { background: var(--red); }
+
+  .section-title {
+    font-family: 'Fraunces', serif;
+    font-size: 26px;
+    color: var(--green-dark);
+    margin: 0 0 18px;
+    padding-bottom: 8px;
+    border-bottom: 2px solid var(--sand);
+  }
+
+  .days { display: flex; flex-direction: column; gap: 18px; }
+  .day {
+    background: white;
+    border: 1px solid var(--sand);
+    border-left: 6px solid var(--green);
+    border-radius: 12px;
+    padding: 22px 24px;
+    box-shadow: var(--shadow);
+    scroll-margin-top: 16px;
+    transition: transform 0.2s ease, border-left-color 0.2s ease;
+  }
+  .day:hover { transform: translateY(-2px); }
+  .day.active { border-left-color: var(--gold); box-shadow: 0 12px 36px rgba(217, 164, 65, 0.35); }
+  .day.ferry-day { border-left-color: var(--blue); background: linear-gradient(180deg, #EEF5FA 0%, white 80%); }
+  .day.event-day {
+    border-left-color: var(--red);
+    background:
+      linear-gradient(180deg, #FBF1F2 0%, white 70%);
+  }
+  .day.event-day::after {
+    content: '';
+    display: block; height: 10px; margin: 16px -24px -22px; border-radius: 0 0 11px 11px;
+    background-image:
+      linear-gradient(45deg, var(--ink) 25%, transparent 25%, transparent 75%, var(--ink) 75%),
+      linear-gradient(45deg, var(--ink) 25%, transparent 25%, transparent 75%, var(--ink) 75%);
+    background-size: 16px 16px; background-position: 0 0, 8px 8px;
+    opacity: 0.12;
+  }
+
+  .day-header { display: flex; align-items: baseline; gap: 14px; flex-wrap: wrap; margin-bottom: 10px; }
+  .day-num {
+    font-family: 'Special Elite', monospace;
+    font-size: 13px; color: var(--green-dark);
+    background: var(--cream-2); padding: 3px 10px; border-radius: 4px; letter-spacing: 1px;
+  }
+  .day-date {
+    font-family: 'Special Elite', monospace;
+    font-size: 12px; color: var(--green); background: white; padding: 3px 10px; border-radius: 4px; border: 1px solid var(--sand);
+  }
+  .day-location { font-family: 'Fraunces', serif; font-size: 22px; color: var(--ink); margin: 0; }
+  .day-state { color: var(--blue); font-style: italic; font-size: 15px; }
+  .day-nights { font-size: 12px; color: var(--green); background: var(--sand); padding: 2px 8px; border-radius: 10px; }
+
+  .day-summary { font-size: 15px; color: #43463f; margin: 6px 0 14px; }
+
+  .day-meta {
+    display: flex; gap: 18px; flex-wrap: wrap; font-size: 13px; color: var(--green);
+    margin-bottom: 14px; padding-bottom: 10px; border-bottom: 1px dashed var(--sand);
+  }
+  .day-meta span::before { content: '— '; color: var(--gold); }
+
+  .day-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 18px; }
+  @media (max-width: 700px) { .day-grid { grid-template-columns: 1fr; } }
+
+  .subhead { font-size: 12px; text-transform: uppercase; letter-spacing: 1px; color: var(--red-dark); font-weight: 600; margin: 0 0 6px; }
+  .highlights { margin: 0; padding-left: 18px; font-size: 14px; }
+  .highlights li { margin-bottom: 4px; }
+
+  .hotel { background: var(--cream); border: 1px solid var(--sand); border-radius: 8px; padding: 12px 14px; }
+  .hotel-name { font-weight: 600; color: var(--green); margin-bottom: 4px; }
+  .hotel-status {
+    display: inline-block; font-size: 11px; padding: 2px 7px; border-radius: 10px; margin-left: 6px;
+    background: var(--blue); color: white; text-transform: uppercase; letter-spacing: 0.5px;
+  }
+  .hotel-status.book-first { background: var(--red); color: white; }
+  .hotel-status.reward { background: var(--gold); color: var(--ink); }
+  .hotel-status.onboard { background: var(--teal); color: white; }
+  .hotel-note { font-size: 13px; color: #54514a; margin-top: 6px; font-style: italic; }
+  .hotel-links { margin-top: 8px; display: flex; gap: 10px; flex-wrap: wrap; font-size: 13px; }
+  .hotel-links a { color: var(--teal); text-decoration: none; border-bottom: 1px dotted var(--teal); }
+  .hotel-links a:hover { color: var(--red); border-color: var(--red); }
+  .alts { margin-top: 10px; font-size: 13px; padding-top: 8px; border-top: 1px dashed var(--sand); }
+  .alts strong { color: var(--green); }
+  .alts ul { margin: 4px 0 0; padding-left: 18px; }
+
+  .ferry-link, .car-link {
+    display:block; padding:10px 12px; border:1px solid var(--sand); border-radius:8px;
+    text-decoration:none; color:var(--ink); background:var(--cream); transition: transform .15s, border-color .15s;
+  }
+  .ferry-link:hover { transform: translateY(-1px); border-color: var(--gold); }
+  .ferry-link .lbl { font-weight:600; color:var(--green-dark); }
+  .ferry-link .sub { font-size:12px; color:var(--green); margin-top:2px; }
+
+  .fare-table, .budget-table { width: 100%; border-collapse: collapse; font-size: 14px; margin-top: 6px; }
+  .fare-table th, .fare-table td, .budget-table th, .budget-table td { padding: 8px 10px; text-align: left; border-bottom: 1px solid var(--sand); }
+  .fare-table th, .budget-table th { font-family: 'Special Elite', monospace; font-size: 12px; letter-spacing: 1px; color: var(--red-dark); }
+  .fare-table td.num, .budget-table td.num { text-align: right; font-family: 'Special Elite', monospace; color: var(--green); }
+  .fare-table tr.total td, .budget-table tr.total td { font-weight: 700; color: var(--red-dark); border-top: 2px solid var(--red); border-bottom: none; }
+
+  footer {
+    text-align: center; padding: 32px 16px; color: var(--green); font-size: 13px;
+    font-family: 'Special Elite', monospace; border-top: 1px dashed var(--sand); margin-top: 32px;
+  }
+
+  /* driving Mini on load */
+  #mini-drive {
+    position: fixed; bottom: 14px; left: -160px; z-index: 9999;
+    width: 130px; pointer-events: none;
+    animation: drive 6.5s cubic-bezier(.4,0,.5,1) forwards;
+    filter: drop-shadow(0 6px 6px rgba(0,0,0,0.25));
+  }
+  @keyframes drive {
+    0%   { left: -160px; }
+    100% { left: 110vw; }
+  }
+  #mini-drive .wheel { animation: spin 0.5s linear infinite; transform-origin: center; transform-box: fill-box; }
+  @keyframes spin { to { transform: rotate(360deg); } }
+</style>
+</head>
+<body>
+
+<header class="hero">
+  <h1>IMM Portugal 2027 — A Mini Adventure</h1>
+  <div class="subtitle">Portsmouth &nbsp;·&nbsp; Bilbao &nbsp;·&nbsp; Salamanca &nbsp;·&nbsp; Praia de Mira</div>
+  <div class="meta">
+    <span><strong>Sun 9 – Wed 19 May 2027</strong></span>
+    <span><strong>41st</strong> International Mini Meeting</span>
+    <span><strong>2</strong> of us + the Mini</span>
+    <span><strong>3</strong> countries</span>
+    <span>+ <strong>Puente Colgante</strong></span>
+  </div>
+</header>
+
+<div class="container">
+
+  <div class="panels">
+    <div class="panel">
+      <h3>Locked In</h3>
+      <ul>
+        <li><strong>Tickets</strong> — 2 × early-bird (&euro;90 each) bought before 31 May 2026 &#10003;</li>
+        <li><strong>Event</strong> — IMM Portugal 2027, <strong>13&ndash;17 May 2027</strong>, Praia de Mira (Pentecost weekend)</li>
+        <li><strong>Venue</strong> — Parque de Campismo Municipal da Praia de Mira (beach &lt;50 m away)</li>
+        <li><strong>Wheels</strong> — driving our own Mini down for the show &amp; convoys</li>
+        <li><strong>Crossing</strong> — Brittany Ferries Portsmouth &rarr; Bilbao (saves the car a 1,800 km overland slog)</li>
+        <li><strong>Her pick</strong> — cross the river on the <strong>Vizcaya transporter bridge</strong> straight off the ferry</li>
+      </ul>
+    </div>
+    <div class="panel">
+      <h3>Book Early &mdash; Priority Order</h3>
+      <ul>
+        <li><strong>On-site bungalow</strong> &mdash; email <a href="mailto:bungalows.imm2027@gmail.com">bungalows.imm2027@gmail.com</a> now. Limited, the Mini crowd books a year out. The single biggest "book or miss".</li>
+        <li><strong>Brittany Ferries Portsmouth&ndash;Bilbao</strong> &mdash; 2027 timetable is already out; Pentecost car+cabin space sells out. Early-bird = lowest fare.</li>
+        <li><strong>European breakdown cover</strong> with recovery &mdash; essential for a classic Mini.</li>
+        <li><strong>Travel insurance</strong> + confirm car insurance has EU cover (tell your insurer).</li>
+        <li><strong>ETIAS</strong> visa-waiver (~&euro;7 online) &mdash; expected for UK travellers by 2027.</li>
+        <li><strong>Register the Mini</strong> for the show &amp; competitions on the IMM participants page.</li>
+      </ul>
+    </div>
+  </div>
+
+  <div class="panel" style="margin-bottom: 24px;">
+    <h3>The Crossing &mdash; Brittany Ferries, Portsmouth &rarr; Bilbao</h3>
+    <p style="margin: 0 0 10px; font-size: 14px; color: #54514a;">
+      Overnight (one night at sea, ~24&ndash;32 h) with a cabin and the Mini in the hold &mdash; lands you closest to the Portugal route and skips France entirely.
+      Fares are fully dynamic; only the live journey planner gives a firm quote for your dates. The build-up below is the realistic Pentecost-peak estimate for <strong>2 adults + a short Mini + inside cabin, each way</strong>.
+    </p>
+    <table class="fare-table">
+      <thead><tr><th>Component (one-way crossing)</th><th style="text-align:right;">Indicative (peak)</th></tr></thead>
+      <tbody>
+        <tr><td>Car (Mini = shortest &lt;5 m band)</td><td class="num">&pound;300 &ndash; 450</td></tr>
+        <tr><td>Passengers &times; 2</td><td class="num">&pound;180 &ndash; 280</td></tr>
+        <tr><td>Inside cabin (2-berth, mandatory)</td><td class="num">&pound;115 &ndash; 170</td></tr>
+        <tr><td>One-way subtotal</td><td class="num">~&pound;600 &ndash; 900</td></tr>
+        <tr class="total"><td>Return total (both crossings)</td><td class="num">~&pound;1,200 &ndash; 1,700</td></tr>
+      </tbody>
+    </table>
+    <p style="margin: 10px 0 10px; font-size: 13px; color: #54514a;">
+      Book early / pick a slightly off-peak sailing &rarr; near &pound;1,000&ndash;1,100. Leave it late &rarr; &pound;1,800+.
+    </p>
+    <div style="display:grid; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); gap:10px; font-size:14px;">
+      <a class="ferry-link" target="_blank" rel="noopener" style="border-color: var(--gold); background: #FFF8E7;"
+         href="https://www.brittany-ferries.co.uk/journey-planner">
+        <div class="lbl">Brittany Ferries journey planner</div><div class="sub">Get your live quote &mdash; Portsmouth &rarr; Bilbao, 2 adults + car + cabin &#8599;</div></a>
+      <a class="ferry-link" target="_blank" rel="noopener"
+         href="https://www.brittany-ferries.co.uk/ferry-routes/ferries-spain/portsmouth-bilbao">
+        <div class="lbl">Portsmouth &rarr; Bilbao route</div><div class="sub">Timetable, ship &amp; cabin info &#8599;</div></a>
+      <a class="ferry-link" target="_blank" rel="noopener"
+         href="https://www.brittany-ferries.co.uk/ferry-routes/ferries-spain/plymouth-santander/about">
+        <div class="lbl">Compare: Plymouth/Portsmouth &rarr; Santander</div><div class="sub">Alternative Biscay crossing &#8599;</div></a>
+      <a class="ferry-link" target="_blank" rel="noopener"
+         href="https://www.directferries.co.uk/portsmouth_bilbao_ferry.htm">
+        <div class="lbl">Direct Ferries comparison</div><div class="sub">Cross-check sailings &amp; prices &#8599;</div></a>
+    </div>
+  </div>
+
+  <div class="panel" style="margin-bottom: 24px;">
+    <h3>Mini Roadbook &mdash; Drive-Abroad Checklist</h3>
+    <div style="display:grid; grid-template-columns: 1fr 1fr; gap: 0 24px;">
+      <ul style="font-size:14px; margin:0; padding-left:18px;">
+        <li><strong>Passports</strong> &mdash; issued &lt;10 yrs ago, &ge;3 months' validity beyond return</li>
+        <li><strong>ETIAS</strong> waiver (once open for 2027) + <strong>EES</strong> biometric entry</li>
+        <li><strong>V5C logbook</strong> + UK photocard licence (no IDP needed)</li>
+        <li><strong>Car insurance</strong> &mdash; tell insurer, confirm EU cover</li>
+        <li><strong>"UK" sticker</strong> (GB no longer valid) unless plate shows UK</li>
+      </ul>
+      <ul style="font-size:14px; margin:0; padding-left:18px;">
+        <li><strong>Headlamp beam deflectors</strong></li>
+        <li><strong>Hi-vis vest per person</strong> (within reach &mdash; legal FR &amp; ES)</li>
+        <li><strong>Spain V16 beacon</strong> &mdash; mandatory from 1 Jan 2026 (replaces triangles)</li>
+        <li><strong>European breakdown cover</strong> with recovery</li>
+        <li><strong>Mini service + spares</strong> &mdash; cooling, brakes, tyres, belt, bulbs, fuses, oil, toolkit</li>
+      </ul>
+    </div>
+  </div>
+
+  <div id="map"></div>
+
+  <h2 class="section-title">Day-by-Day</h2>
+  <div id="days" class="days"></div>
+
+  <div class="panel" style="margin-top: 28px;">
+    <h3>Budget Snapshot &mdash; the two of us + the Mini</h3>
+    <p style="margin: 0 0 8px; font-size: 13px; color: #54514a;">
+      Rough planning estimates in GBP, beyond the &euro;180 already paid for tickets. Ferry and bungalow are the big movers &mdash; book both early.
+    </p>
+    <table class="budget-table">
+      <thead><tr><th>Line item</th><th>Notes</th><th style="text-align:right;">Estimate</th></tr></thead>
+      <tbody>
+        <tr><td>Event tickets (2 adults)</td><td>2 &times; &euro;90 early-bird &mdash; paid &#10003;</td><td class="num">&euro;180</td></tr>
+        <tr><td>On-site bungalow</td><td>4&ndash;5 nights at the venue (sleeps 2)</td><td class="num">&euro;320 &ndash; 500</td></tr>
+        <tr><td>Return ferry (car + 2 + cabin)</td><td>Portsmouth &harr; Bilbao, Pentecost peak</td><td class="num">&pound;1,200 &ndash; 1,700</td></tr>
+        <tr><td>Hotels en route</td><td>Bilbao + Salamanca out, Porto back (~3 nights)</td><td class="num">&pound;300 &ndash; 500</td></tr>
+        <tr><td>Fuel + tolls</td><td>UK port + Spain/Portugal, round trip</td><td class="num">&pound;250 &ndash; 400</td></tr>
+        <tr><td>Food, drink &amp; spending</td><td>~11 days, 2 of us</td><td class="num">&pound;500 &ndash; 800</td></tr>
+        <tr class="total"><td>Trip total (excl. tickets)</td><td>Indicative all-in</td><td class="num">~&pound;2,500 &ndash; 3,700</td></tr>
+      </tbody>
+    </table>
+  </div>
+
+  <div class="panel" style="margin-top: 24px;">
+    <h3>Still To Decide</h3>
+    <ul>
+      <li><strong>Exact ferry sailings</strong> &mdash; pick the outbound (~Sat 8 / Sun 9 May) and return (~Tue 18 May) from the 2027 timetable</li>
+      <li><strong>Bungalow nights</strong> &mdash; confirm 4 vs 5 nights with the organisers (arrive Wed 12, event runs Thu&ndash;Sun)</li>
+      <li><strong>Porto on the way back</strong> &mdash; keep the 1-night reward, or push straight for Bilbao?</li>
+      <li><strong>Salamanca vs Burgos</strong> for the half-way overnight on the drive down</li>
+      <li><strong>Competitions</strong> &mdash; enter the Mini in the concours / club events?</li>
+    </ul>
+  </div>
+
+</div>
+
+<footer>
+  You can&#39;t buy happiness &mdash; but you can drive a Mini to Portugal, and that&#39;s pretty close.
+</footer>
+
+<!-- little Mini drives across on load -->
+<svg id="mini-drive" viewBox="0 0 130 70" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
+  <g>
+    <path d="M8 46 Q10 30 30 27 L46 18 Q60 12 86 16 L104 24 Q118 27 122 38 L122 46 Z" fill="#C8102E" stroke="#7a0a1c" stroke-width="2"/>
+    <path d="M8 46 L122 46 L122 52 Q122 56 116 56 L14 56 Q8 56 8 52 Z" fill="#F5F1E8" stroke="#7a0a1c" stroke-width="1.5"/>
+    <path d="M48 21 L82 19 L96 26 L44 27 Z" fill="#bfe3f2" stroke="#7a0a1c" stroke-width="1.5"/>
+    <line x1="70" y1="19.5" x2="70" y2="26.5" stroke="#7a0a1c" stroke-width="1.5"/>
+    <circle class="wheel" cx="36" cy="54" r="11" fill="#222" stroke="#111" stroke-width="2"/>
+    <circle cx="36" cy="54" r="4" fill="#bbb"/>
+    <circle class="wheel" cx="98" cy="54" r="11" fill="#222" stroke="#111" stroke-width="2"/>
+    <circle cx="98" cy="54" r="4" fill="#bbb"/>
+  </g>
+</svg>
+
+<script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"
+        integrity="sha256-20nQCchB9co0qIjJZRGuk2/Z9VM+kNiyxNV1lvTlZBo=" crossorigin=""></script>
+<script>
+/* ---------- HOTEL DATES (drives Booking.com prefill) ---------- */
+const stayCheckIn = {
+  2: '2027-05-10', // Bilbao (1 night)
+  3: '2027-05-11', // Salamanca (1 night)
+  4: '2027-05-12', // Praia de Mira (event, ~5 nights)
+  5: '2027-05-17'  // Porto (1 night)
+};
+function addDays(dateStr, days) {
+  const d = new Date(dateStr + 'T00:00:00Z');
+  d.setUTCDate(d.getUTCDate() + days);
+  return d.toISOString().slice(0, 10);
+}
+function bookingUrl(query, checkin, checkout) {
+  return 'https://www.booking.com/searchresults.html?ss=' + encodeURIComponent(query)
+    + '&checkin=' + checkin + '&checkout=' + checkout
+    + '&group_adults=2&no_rooms=1&group_children=0';
+}
+function searchUrl(q) { return 'https://www.google.com/search?q=' + encodeURIComponent(q); }
+function mapUrl(q)    { return 'https://www.google.com/maps/search/?api=1&query=' + encodeURIComponent(q); }
+function taUrl(q)     { return 'https://www.tripadvisor.com/Search?q=' + encodeURIComponent(q); }
+function ytUrl(q)     { return 'https://www.youtube.com/results?search_query=' + encodeURIComponent(q); }
+
+/* ---------- TRIP DATA — edit here to update the page ---------- */
+const trip = {
+  days: [
+    {
+      id: 1, label: "Day 1", nights: 0, kind: "ferry",
+      date: "Sun 9 May 2027",
+      location: "Portsmouth", state: "England",
+      coords: [50.8095, -1.0918],
+      drive: "Drive to Portsmouth International Port · board the evening Brittany Ferries sailing to Bilbao",
+      summary: "Load the Mini, find your cabin, and watch the Solent slip away. One night at sea across the Bay of Biscay — wake up in Spain.",
+      highlights: [
+        "Arrive at the port ~90 min before sailing (check-in closes early)",
+        "Cabin with the two of you — restaurant, bar, sun deck on board",
+        "Last fill-up of cheap UK fuel before you go",
+        "Confirm exact 2027 sailing time from the Brittany Ferries timetable"
+      ],
+      hotel: {
+        name: "Overnight on board — Brittany Ferries cabin",
+        status: "On board", statusClass: "onboard",
+        note: "Inside 2-berth cabin is the cheapest comfortable option; cabins are mandatory on the overnight Spain crossing anyway."
+      },
+      alts: []
+    },
+    {
+      id: 2, label: "Day 2", nights: 1, kind: "stop",
+      date: "Mon 10 May 2027",
+      location: "Bilbao", state: "Basque Country, Spain",
+      coords: [43.2630, -2.9350],
+      drive: "Arrive Bilbao (Zierbena) · ~15 min to the Vizcaya Bridge · overnight in the city",
+      summary: "Off the ferry and straight to HER stop. The Vizcaya Bridge (Puente Colgante) is the world's oldest transporter bridge — drive the Mini onto the hanging gondola and glide across the river. Then a night in Bilbao to recover from the crossing.",
+      highlights: [
+        "Vizcaya Bridge / Puente Colgante — UNESCO transporter bridge",
+        "Drive the Mini onto the gondola and cross the river (runs every ~8 min, a few euros)",
+        "Lift up to the 50 m high walkway for the view (open 10:00–sunset)",
+        "Guggenheim Museum + Jeff Koons' 'Puppy'",
+        "Pintxos crawl in the Casco Viejo old town"
+      ],
+      hotel: {
+        name: "Gran Hotel Domine Bilbao",
+        status: "Arrival night", statusClass: "",
+        note: "Design hotel facing the Guggenheim — a treat to land into. Plenty of cheaper options too if you'd rather save it for the road."
+      },
+      alts: [
+        "Hotel Carlton — grand classic on Plaza Moyúa",
+        "Vincci Consulado de Bilbao — mid-range, central",
+        "Stay out in Getxo/Las Arenas — right by the bridge"
+      ]
+    },
+    {
+      id: 3, label: "Day 3", nights: 1, kind: "stop",
+      date: "Tue 11 May 2027",
+      location: "Salamanca", state: "Castile and León, Spain",
+      coords: [40.9701, -5.6635],
+      drive: "Bilbao → Salamanca · ~280 km · ~3 h via Burgos",
+      summary: "An easy half-day drive south to one of Spain's most beautiful cities. Golden sandstone everywhere, a glowing Plaza Mayor at night, and a perfect place to break the journey before the final push into Portugal.",
+      highlights: [
+        "Plaza Mayor — floodlit golden sandstone after dark",
+        "Old & New Cathedrals (spot the carved astronaut!)",
+        "University façade — find the lucky frog",
+        "Casa de las Conchas",
+        "Tapas and a glass of Ribera del Duero"
+      ],
+      hotel: {
+        name: "Hotel Rector",
+        status: "Half-way stop", statusClass: "",
+        note: "Small, elegant, walkable to everything — a lovely one-night treat. NH Plaza Mayor is a solid cheaper alternative."
+      },
+      alts: [
+        "NH Salamanca Plaza Mayor — central, reliable",
+        "Hotel Don Gregorio — small luxury",
+        "Swap for Burgos if you'd rather see the cathedral there"
+      ]
+    },
+    {
+      id: 4, label: "Day 4–8", nights: 5, kind: "event",
+      date: "Wed 12 – Sun 16 May 2027",
+      location: "Praia de Mira · IMM Portugal 2027", state: "Portugal",
+      coords: [40.4536, -8.7981],
+      drive: "Salamanca → Praia de Mira · ~370 km · ~4 h · cross into Portugal at Vilar Formoso",
+      summary: "The main event. Cross into Portugal, drop down to the Atlantic coast and check into the on-site bungalow. Then four days of the 41st International Mini Meeting — thousands of Minis, scenic convoys, competitions, traders, food and themed parties, with the beach 50 metres away.",
+      highlights: [
+        "Wed 12 — arrive, check in to the bungalow, settle the Mini in",
+        "Thu 13 — official reception & participant arrival / scrutineering",
+        "Fri 14 — scenic Mini tour (passeio turístico) + club competitions",
+        "Sat 15 — show & shine, traders' village, gastronomy area, live music + themed party",
+        "Sun 16 — gala, prize-giving & closing party, club gift exchange (Pentecost Sunday)",
+        "Beach < 50 m from the campsite — sea air between events"
+      ],
+      hotel: {
+        name: "On-site bungalow — Parque de Campismo Municipal da Praia de Mira",
+        status: "Book FIRST", statusClass: "book-first",
+        email: "bungalows.imm2027@gmail.com",
+        note: "Reserve via the organisers at bungalows.imm2027@gmail.com — €320–500 for 4 nights, sleeps 2/3/5. On the event ground itself. Confirm whether you want a 5th night (Wed arrival)."
+      },
+      alts: [
+        "Mira Lodge Park — glamping lodges & bungalows nearby",
+        "Hotel Miravillas (4★) — +351 231 470 100",
+        "Maçarico Beach Hotel (4★) — on the seafront"
+      ]
+    },
+    {
+      id: 5, label: "Day 9", nights: 1, kind: "stop",
+      date: "Mon 17 May 2027",
+      location: "Porto", state: "Portugal",
+      coords: [41.1496, -8.6109],
+      drive: "Praia de Mira → Porto · ~75 km · ~1 h 15 (start the journey home)",
+      summary: "A short, well-earned hop north after the event closes. Reward yourselves with a night in Porto — port wine on the river, tiled façades and a great dinner — before the long drive back to the ferry.",
+      highlights: [
+        "Ribeira riverfront & Dom Luís I bridge",
+        "Port wine cellars across the river in Vila Nova de Gaia",
+        "Livraria Lello bookshop + São Bento station azulejos",
+        "Francesinha and a glass of tawny",
+        "Easy, flat parking-and-stroll evening"
+      ],
+      hotel: {
+        name: "Pestana Vintage Porto",
+        status: "Return reward", statusClass: "reward",
+        note: "Right on the Ribeira waterfront in the heart of the old town. The Yeatman (Gaia) is the splurge option with port-wine views."
+      },
+      alts: [
+        "The Yeatman — luxury, panoramic river views (Gaia)",
+        "Torel Avantgarde — boutique, hillside",
+        "Skip Porto and push straight to Bilbao if time is tight"
+      ]
+    },
+    {
+      id: 6, label: "Day 10", nights: 0, kind: "ferry",
+      date: "Tue 18 May 2027",
+      location: "Bilbao", state: "Spain (return crossing)",
+      coords: [43.2630, -2.9350],
+      drive: "Porto → Bilbao · ~600 km · ~6 h · board the return Brittany Ferries sailing",
+      summary: "The big drive back across to the Basque coast, then board the overnight ferry home. Break it with a coffee stop or a leg-stretch in León if you fancy.",
+      highlights: [
+        "Long but easy motorway day — share the driving",
+        "Optional León cathedral coffee stop en route",
+        "Board the overnight Bilbao → Portsmouth sailing",
+        "Confirm exact 2027 return sailing day/time"
+      ],
+      hotel: {
+        name: "Overnight on board — Brittany Ferries cabin",
+        status: "On board", statusClass: "onboard",
+        note: "Same again: an inside cabin, dinner on board, and the Bay of Biscay between you and home."
+      },
+      alts: [
+        "Add a night near Bilbao first if you'd rather not drive + sail same day"
+      ]
+    },
+    {
+      id: 7, label: "Day 11", nights: 0, kind: "ferry",
+      date: "Wed 19 May 2027",
+      location: "Portsmouth → Home", state: "England",
+      coords: [50.8095, -1.0918],
+      drive: "Arrive Portsmouth · drive home · trip complete",
+      summary: "Dock in Portsmouth, roll the Mini off, and point it home — a meeting and three countries' worth of memories later.",
+      highlights: [
+        "Disembark and clear the port",
+        "Drive home",
+        "Start planning IMM 2028 already…"
+      ],
+      hotel: null,
+      alts: []
+    }
+  ]
+};
+
+/* ---------- RENDER ---------- */
+const map = L.map('map', { scrollWheelZoom: false }).setView([46.5, -5.5], 5);
+L.tileLayer('https://{s}.basemaps.cartocdn.com/rastertiles/voyager/{z}/{x}/{y}{r}.png', {
+  attribution: '&copy; OpenStreetMap &copy; CARTO', maxZoom: 18
+}).addTo(map);
+
+const markers = {};
+const dayElems = {};
+
+function makeIcon(day, isActive) {
+  const cls = ['pin'];
+  if (day.kind === 'ferry') cls.push('ferry');
+  if (day.kind === 'event') cls.push('event');
+  if (isActive) cls.push('active');
+  let label = day.id;
+  if (day.kind === 'ferry') label = '⛴';
+  if (day.kind === 'event') label = '★';
+  if (day.id === 7) label = '⌂';
+  return L.divIcon({
+    className: '',
+    html: `<div class="${cls.join(' ')}" data-id="${day.id}">${label}</div>`,
+    iconSize: [36, 36], iconAnchor: [18, 18]
+  });
+}
+
+function setActive(id) {
+  Object.values(markers).forEach(m => m.setIcon(makeIcon(m._day, m._day.id === id)));
+  Object.entries(dayElems).forEach(([k, el]) => el.classList.toggle('active', Number(k) === id));
+}
+
+const routeCoords = [];
+const daysContainer = document.getElementById('days');
+
+trip.days.forEach(day => {
+  routeCoords.push(day.coords);
+
+  const m = L.marker(day.coords, { icon: makeIcon(day, false) }).addTo(map);
+  m._day = day;
+  m.bindTooltip(`${day.label} — ${day.location} (${day.date})`, { direction: 'top', offset: [0, -16] });
+  m.on('click', () => {
+    setActive(day.id);
+    const el = dayElems[day.id];
+    if (el) el.scrollIntoView({ behavior: 'smooth', block: 'start' });
+  });
+  markers[day.id] = m;
+
+  const el = document.createElement('article');
+  el.className = 'day' + (day.kind === 'event' ? ' event-day' : (day.kind === 'ferry' ? ' ferry-day' : ''));
+  el.id = 'day-' + day.id;
+
+  const checkin = stayCheckIn[day.id];
+  const checkout = checkin ? addDays(checkin, day.nights) : null;
+
+  // Hotel link: mailto for the on-site bungalow, otherwise Booking.com prefill
+  let primaryLink = '#', primaryLabel = '';
+  if (day.hotel && day.hotel.email) {
+    primaryLink = 'mailto:' + day.hotel.email + '?subject=' + encodeURIComponent('IMM 2027 — on-site bungalow enquiry (2 people)');
+    primaryLabel = '<strong>Email the organisers</strong> (book the bungalow)';
+  } else if (day.hotel && checkin) {
+    primaryLink = bookingUrl(day.hotel.name + ' ' + day.location, checkin, checkout);
+    primaryLabel = '<strong>Booking.com</strong> (live, dates pre-filled)';
+  } else if (day.hotel) {
+    primaryLink = searchUrl(day.hotel.name + ' booking');
+    primaryLabel = '<strong>Search</strong>';
+  }
+
+  const hotelHtml = day.hotel ? `
+    <div>
+      <div class="subhead">${day.kind === 'ferry' ? 'Overnight' : 'Stay'}</div>
+      <div class="hotel">
+        <div class="hotel-name">
+          ${day.hotel.name}
+          ${day.hotel.status ? `<span class="hotel-status ${day.hotel.statusClass||''}">${day.hotel.status}</span>` : ''}
+        </div>
+        ${day.hotel.note ? `<div class="hotel-note">${day.hotel.note}</div>` : ''}
+        ${checkin ? `<div style="font-size:12px;color:var(--green);margin-top:6px;font-family:'Special Elite',monospace;">${checkin} → ${checkout} · ${day.nights} night${day.nights>1?'s':''}</div>` : ''}
+        <div class="hotel-links">
+          <a href="${primaryLink}" target="_blank" rel="noopener">${primaryLabel}</a>
+          ${!day.hotel.email ? `<a href="${taUrl(day.hotel.name + ' ' + day.location)}" target="_blank" rel="noopener"><strong>TripAdvisor</strong> reviews</a>` : ''}
+          <a href="${mapUrl((day.hotel.email ? 'Parque de Campismo Municipal Praia de Mira' : day.hotel.name + ' ' + day.location))}" target="_blank" rel="noopener">Map</a>
+        </div>
+        ${day.alts && day.alts.length ? `
+          <div class="alts"><strong>Alternatives:</strong><ul>${day.alts.map(a => `<li>${a}</li>`).join('')}</ul></div>` : ''}
+      </div>
+    </div>` : '';
+
+  el.innerHTML = `
+    <div class="day-header">
+      <span class="day-num">${day.label}</span>
+      <span class="day-date">${day.date}</span>
+      <h3 class="day-location">${day.location}<span class="day-state">, ${day.state}</span></h3>
+      ${day.nights > 0 ? `<span class="day-nights">${day.nights} night${day.nights>1?'s':''}</span>` : ''}
+    </div>
+    <p class="day-summary">${day.summary}</p>
+    <div class="day-meta">
+      <span>${day.drive}</span>
+      ${day.kind !== 'ferry' ? `<span><a href="${taUrl('Things to do in ' + day.location)}" target="_blank" rel="noopener" style="color:var(--teal);text-decoration:none;border-bottom:1px dotted var(--teal);">Things to do — TripAdvisor ↗</a></span>` : ''}
+      ${day.kind !== 'ferry' ? `<span><a href="${ytUrl(day.location + ' travel guide')}" target="_blank" rel="noopener" style="color:var(--red);text-decoration:none;border-bottom:1px dotted var(--red);">Videos — YouTube ↗</a></span>` : ''}
+    </div>
+    <div class="day-grid">
+      <div>
+        <div class="subhead">Highlights</div>
+        <ul class="highlights">${day.highlights.map(h => `<li>${h}</li>`).join('')}</ul>
+      </div>
+      ${hotelHtml}
+    </div>`;
+  el.addEventListener('click', () => {
+    setActive(day.id);
+    map.flyTo(day.coords, 7, { duration: 0.8 });
+  });
+  daysContainer.appendChild(el);
+  dayElems[day.id] = el;
+});
+
+// Route line (out and back)
+L.polyline(routeCoords, { color: '#0F5132', weight: 4, opacity: 0.85, dashArray: '8, 6', lineCap: 'round' }).addTo(map);
+map.fitBounds(L.latLngBounds(routeCoords).pad(0.12));
+</script>
+
+</body>
+</html>
